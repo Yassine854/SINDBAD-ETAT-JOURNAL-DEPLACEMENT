@@ -1,0 +1,2144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CAM Journal Analyzer</title>
+    <!-- Chart.js pour les graphiques -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- SheetJS pour la lecture des Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        /* ────────── DESIGN SYSTEM ────────── */
+        :root {
+            --bg: #f5f4f0;
+            --surface: #ffffff;
+            --surface2: #f0efe9;
+            --surface3: #e8e7e0;
+            --border: rgba(0, 0, 0, 0.08);
+            --border2: rgba(0, 0, 0, 0.18);
+            --text: #1a1a18;
+            --text2: #5a5a56;
+            --text3: #8a8a84;
+            --teal: #1D9E75;
+            --teal-light: #E1F5EE;
+            --teal-dark: #085041;
+            --blue: #378ADD;
+            --blue-light: #E6F1FB;
+            --blue-dark: #0C447C;
+            --pink: #D4537E;
+            --pink-light: #FBEAF0;
+            --pink-dark: #72243E;
+            --amber: #BA7517;
+            --amber-light: #FAEEDA;
+            --radius: 10px;
+            --radius-sm: 6px;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
+            --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.12);
+            --transition: 0.2s ease;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #111110;
+                --surface: #1c1c1a;
+                --surface2: #252523;
+                --surface3: #2f2f2c;
+                --border: rgba(255, 255, 255, 0.08);
+                --border2: rgba(255, 255, 255, 0.18);
+                --text: #f0efe9;
+                --text2: #a0a09a;
+                --text3: #666660;
+                --teal-light: #04342C;
+                --teal-dark: #9FE1CB;
+                --blue-light: #042C53;
+                --blue-dark: #B5D4F4;
+                --pink-light: #4B1528;
+                --pink-dark: #F4C0D1;
+                --amber-light: #412402;
+                --amber: #FAC775;
+                --shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+                --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.5);
+            }
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        /* ── HEADER ── */
+        header {
+            background: var(--surface);
+            border-bottom: 0.5px solid var(--border);
+            padding: 0 2rem;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(12px);
+            background: rgba(var(--surface-rgb, 255, 255, 255), 0.85);
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            font-weight: 700;
+        }
+        .logo-dot {
+            width: 10px;
+            height: 10px;
+            background: var(--teal);
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .logo-sub {
+            font-weight: 400;
+            color: var(--text2);
+            font-size: 13px;
+            margin-left: 4px;
+        }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .header-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 14px;
+            border-radius: 20px;
+            background: var(--surface2);
+            color: var(--text2);
+        }
+        .header-badge.active {
+            background: var(--teal-light);
+            color: var(--teal-dark);
+        }
+        main {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 1.5rem 1.5rem 3rem;
+        }
+        .card {
+            background: var(--surface);
+            border: 0.5px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 1.25rem;
+            box-shadow: var(--shadow);
+            transition: box-shadow var(--transition);
+        }
+        .card:hover {
+            box-shadow: var(--shadow-lg);
+        }
+        .card-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-sub {
+            color: var(--text2);
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 20px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s, background 0.15s;
+            text-decoration: none;
+            background: var(--surface2);
+            color: var(--text);
+        }
+        .btn:hover { transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-primary {
+            background: linear-gradient(135deg, #1D9E75 0%, #167b5c 100%);
+            color: #fff;
+            box-shadow: 0 6px 16px rgba(8, 80, 65, 0.2);
+        }
+        .btn-primary:hover:not(:disabled) {
+            box-shadow: 0 8px 24px rgba(8, 80, 65, 0.3);
+            opacity: 0.92;
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #D4537E 0%, #a03e5f 100%);
+            color: #fff;
+            box-shadow: 0 6px 16px rgba(212, 83, 126, 0.2);
+        }
+        .btn-danger:hover:not(:disabled) {
+            box-shadow: 0 8px 24px rgba(212, 83, 126, 0.3);
+            opacity: 0.92;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1.5px solid var(--border2);
+            color: var(--text2);
+        }
+        .btn-outline:hover:not(:disabled) {
+            background: var(--surface2);
+            border-color: var(--text3);
+        }
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 12px;
+        }
+        .drop-zone {
+            border: 2px dashed var(--border2);
+            border-radius: var(--radius);
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+            background: var(--surface);
+        }
+        .drop-zone.dragover {
+            background: var(--surface2);
+            border-color: var(--teal);
+        }
+        .drop-zone:hover {
+            background: var(--surface2);
+        }
+        .drop-zone .icon {
+            font-size: 2.8rem;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+        .drop-zone .label {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        .drop-zone .hint {
+            color: var(--text3);
+            font-size: 0.9rem;
+            margin-top: 4px;
+        }
+        #file-preview {
+            margin-top: 1rem;
+            display: none;
+        }
+        #file-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            max-height: 320px;
+            overflow-y: auto;
+            padding: 4px 2px;
+            margin-top: 8px;
+        }
+        .file-item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        .file-item .name {
+            font-weight: 600;
+            font-size: 0.82rem;
+            word-break: break-all;
+        }
+        .file-item .meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.7rem;
+            color: var(--text3);
+        }
+        .file-item .badge {
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 2px 10px;
+            border-radius: 12px;
+            text-transform: uppercase;
+        }
+        .file-item .badge.duplicate {
+            background: var(--amber-light);
+            color: var(--amber);
+        }
+        .file-item .badge.new {
+            background: var(--teal-light);
+            color: var(--teal-dark);
+        }
+        .file-item .badge.ignored {
+            background: var(--surface2);
+            color: var(--text3);
+        }
+        .file-item .del-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--pink);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .file-item:hover .del-btn { opacity: 1; }
+        .file-item .del-btn:hover {
+            background: var(--pink-dark);
+            transform: scale(1.1);
+        }
+        .file-item .del-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .file-item .checkbox-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .file-item .checkbox-wrap input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--teal);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .file-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        #forget-bar {
+            display: none;
+            position: sticky;
+            bottom: 0;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 10px 16px;
+            margin-top: 12px;
+            border-radius: var(--radius);
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        #forget-bar.active { display: flex; }
+        #forget-bar .count {
+            font-weight: 600;
+            color: var(--text);
+            font-size: 14px;
+        }
+        #forget-bar .count span { color: var(--pink); }
+        #forget-bar .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        #forget-bar .select-all-btn {
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 12px;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        #forget-bar .select-all-btn:hover { color: var(--text); }
+        #upload-progress {
+            display: none;
+            margin-top: 1rem;
+        }
+        .progress-track {
+            height: 5px;
+            background: var(--surface2);
+            border-radius: 99px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--teal), #0e7a5a);
+            border-radius: 99px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+        .progress-fill.complete { background: var(--teal); }
+        .progress-fill.error { background: var(--pink); }
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text2);
+            margin-top: 2px;
+        }
+        .source-status {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 16px;
+            padding: 10px 0 4px;
+        }
+        .source-status .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+        .source-status .dot.online { background: var(--teal); }
+        .source-status .dot.warn { background: var(--amber); }
+        .source-status .dot.offline { background: var(--text3); }
+        .source-status .label {
+            font-weight: 600;
+            font-size: 13px;
+        }
+        .source-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .source-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 12px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--surface2);
+            color: var(--text2);
+        }
+        .source-tag.ok {
+            background: var(--teal-light);
+            color: var(--teal-dark);
+        }
+        .source-tag.warn {
+            background: var(--amber-light);
+            color: var(--amber);
+        }
+        .source-tag.err {
+            background: var(--pink-light);
+            color: var(--pink-dark);
+        }
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 12px 20px;
+            padding: 0 0 4px;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text2);
+        }
+        .filter-group input[type="date"] {
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border2);
+            background: var(--surface);
+            color: var(--text);
+            font: inherit;
+            min-width: 150px;
+        }
+        .filter-group input[type="date"]:focus {
+            outline: 2px solid var(--teal);
+            outline-offset: 1px;
+        }
+        #warning-banner {
+            display: none;
+            background: var(--amber-light);
+            color: var(--amber);
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            margin-bottom: 1rem;
+            font-size: 13px;
+            line-height: 1.5;
+            border-left: 4px solid var(--amber);
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
+            margin-bottom: 1.5rem;
+        }
+        .stat-card {
+            background: var(--surface);
+            border: 0.5px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1rem 1.25rem;
+            box-shadow: var(--shadow);
+        }
+        .stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text3);
+            margin-bottom: 4px;
+        }
+        .stat-val {
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .stat-sub {
+            font-size: 11px;
+            color: var(--text3);
+            margin-top: 2px;
+        }
+        .tabs {
+            display: flex;
+            gap: 0;
+            border-bottom: 0.5px solid var(--border);
+            margin-bottom: 1rem;
+            overflow-x: auto;
+        }
+        .tab-btn {
+            padding: 10px 18px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text2);
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -0.5px;
+            transition: color 0.12s, border-color 0.12s;
+            white-space: nowrap;
+        }
+        .tab-btn:hover { color: var(--text); }
+        .tab-btn.active {
+            color: var(--text);
+            border-bottom-color: var(--teal);
+        }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .table-wrap {
+            background: var(--surface);
+            border: 0.5px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        .table-wrap .scroll { overflow-x: auto; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        th {
+            background: var(--surface2);
+            padding: 10px 14px;
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text2);
+            border-bottom: 0.5px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        td {
+            padding: 10px 14px;
+            border-bottom: 0.5px solid var(--border);
+            color: var(--text);
+            vertical-align: middle;
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: var(--surface2); }
+        .num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .clickable-row { cursor: pointer; }
+        .clickable-row td { transition: background 0.12s ease; }
+        .cam-badge {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 3px 12px;
+            border-radius: 20px;
+            background: var(--surface2);
+            color: var(--text);
+            letter-spacing: 0.03em;
+            display: inline-block;
+        }
+        .site-badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            letter-spacing: 0.06em;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+        .site-SFX { background: #E6F1FB; color: #0C447C; }
+        .site-MAH { background: #E1F5EE; color: #085041; }
+        .site-NAB { background: #FAEEDA; color: #5a3000; }
+        .site-SSE { background: #FBEAF0; color: #72243E; }
+        .site-TUN { background: #EDE9FB; color: #3D1D7C; }
+        .site-Inconnu { background: var(--surface2); color: var(--text3); }
+        @media (prefers-color-scheme: dark) {
+            .site-SFX { background: #042C53; color: #B5D4F4; }
+            .site-MAH { background: #04342C; color: #9FE1CB; }
+            .site-NAB { background: #412402; color: #FAC775; }
+            .site-SSE { background: #4B1528; color: #F4C0D1; }
+            .site-TUN { background: #2A1650; color: #C8B4F4; }
+        }
+        .pill {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .pill-ok { background: var(--teal-light); color: var(--teal-dark); }
+        .pill-warn { background: var(--amber-light); color: var(--amber); }
+        .rank {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            font-size: 12px;
+            font-weight: 700;
+            background: var(--surface2);
+            color: var(--text2);
+        }
+        .rank-1 { background: #FAC775; color: #412402; }
+        .rank-2 { background: #D3D1C7; color: #2C2C2A; }
+        .rank-3 { background: #F5C4B3; color: #4A1B0C; }
+        .cam-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: none;
+            background: transparent;
+            padding: 0;
+            color: inherit;
+            cursor: pointer;
+            font: inherit;
+            text-align: left;
+        }
+        .cam-link-hint {
+            font-size: 11px;
+            color: var(--text3);
+            font-weight: 600;
+        }
+        .bars {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 100px;
+        }
+        .bar-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .bar-track {
+            flex: 1;
+            height: 5px;
+            background: var(--surface2);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.4s ease;
+        }
+        .bar-label {
+            font-size: 10px;
+            color: var(--text3);
+            width: 12px;
+            font-weight: 700;
+            text-align: right;
+        }
+        .legend {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+            font-size: 12px;
+            color: var(--text2);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+        }
+        .state-msg {
+            text-align: center;
+            padding: 3rem 1.5rem;
+            color: var(--text3);
+            font-size: 14px;
+        }
+        .spinner {
+            width: 28px;
+            height: 28px;
+            border: 2.5px solid var(--border2);
+            border-top-color: var(--teal);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #cam-detail-view {
+            display: none;
+            margin-bottom: 1.5rem;
+        }
+        .detail-hero {
+            background: var(--surface);
+            border: 0.5px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1rem 1.25rem;
+            margin-bottom: 1rem;
+            box-shadow: var(--shadow);
+        }
+        .detail-title-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .back-btn {
+            border: none;
+            background: transparent;
+            color: var(--teal);
+            cursor: pointer;
+            font: inherit;
+            font-weight: 700;
+            margin-bottom: 10px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .back-btn:hover { text-decoration: underline; }
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        @media (max-width: 800px) { .detail-grid { grid-template-columns: 1fr; } }
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.9rem 1.1rem 0.6rem;
+            border-bottom: 0.5px solid var(--border);
+            background: var(--surface);
+        }
+        .section-title {
+            font-size: 15px;
+            font-weight: 700;
+        }
+        .section-sub {
+            font-size: 12px;
+            color: var(--text2);
+            margin-top: 2px;
+        }
+        .article-name { font-weight: 600; }
+        .article-sub {
+            font-size: 12px;
+            color: var(--text3);
+            margin-top: 2px;
+        }
+        #articles-donut-chart {
+            display: block;
+            width: 100% !important;
+            height: auto !important;
+            max-width: 380px;
+            margin: 0 auto;
+        }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 2rem;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: var(--shadow-lg);
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 1rem;
+        }
+        .modal-icon {
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text);
+            margin: 0;
+        }
+        .modal-description {
+            color: var(--text2);
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 1.5rem;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .modal-btn {
+            padding: 10px 18px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .modal-btn-cancel {
+            background: var(--surface2);
+            color: var(--text);
+        }
+        .modal-btn-cancel:hover { background: var(--border2); }
+        .modal-btn-confirm {
+            background: linear-gradient(135deg, #D4537E 0%, #a03e5f 100%);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(212,83,126,0.3);
+        }
+        .modal-btn-confirm:hover { opacity: 0.92; transform: translateY(-1px); }
+        @media (max-width: 700px) {
+            header { padding: 0 1rem; height: 52px; }
+            .logo { font-size: 14px; }
+            .logo-sub { display: none; }
+            main { padding: 1rem; }
+            .card { padding: 1rem; }
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+            th, td { padding: 7px 10px; font-size: 12px; }
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-group input[type="date"] { min-width: auto; width: 100%; }
+            .detail-title-row { flex-direction: column; }
+            #file-list { grid-template-columns: 1fr; }
+            .source-status { flex-direction: column; align-items: flex-start; }
+            .header-actions .header-badge { font-size: 10px; padding: 2px 10px; }
+        }
+        .mt-1 { margin-top: 0.5rem; }
+        .mb-1 { margin-bottom: 0.5rem; }
+        .flex { display: flex; }
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .gap-1 { gap: 0.5rem; }
+        .gap-2 { gap: 1rem; }
+        .text-muted { color: var(--text3); }
+        .text-center { text-align: center; }
+        .w-full { width: 100%; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <div class="logo-dot"></div>
+            CAM Journal Analyzer
+            <span class="logo-sub">· Suivi des arrêts &amp; factures</span>
+        </div>
+        <div class="header-actions">
+            <span class="header-badge" id="cam-badge">CAM: —</span>
+            <span class="header-badge" id="date-badge">📅 —</span>
+            <span class="header-badge" id="file-badge">📄 0 fichiers</span>
+        </div>
+    </header>
+
+    <main>
+        <!-- CARTE D'IMPORT -->
+        <div class="card">
+            <div class="card-title">📂 Importer les fichiers de base</div>
+            <div class="card-sub">
+                Chargez une fois <strong>CLIENT.txt</strong>, <strong>FACTURE.txt</strong> et les <strong>factures historiques</strong>.
+                Ces fichiers peuvent être oubliés et réimportés. Le journal d'export est chargé à chaque analyse.
+            </div>
+
+            <div id="drop-zone" class="drop-zone">
+                <span class="icon">📁</span>
+                <div class="label">Glissez‑déposez votre dossier ici</div>
+                <div class="hint">ou cliquez pour parcourir (sélection de dossier)</div>
+                <input type="file" id="file-input" style="display:none" multiple webkitdirectory directory>
+            </div>
+
+            <div id="file-preview">
+                <div class="flex-between mt-1">
+                    <span style="font-weight:600;">📄 Fichiers détectés</span>
+                    <span id="file-count" style="color:var(--text2);font-size:0.9rem;"></span>
+                </div>
+                <div id="file-list"></div>
+
+                <div id="forget-bar">
+                    <div class="count">
+                        <span id="selected-count">0</span> fichier(s) sélectionné(s)
+                    </div>
+                    <div class="actions">
+                        <button class="select-all-btn" id="select-all-btn">Tout sélectionner</button>
+                        <button class="btn btn-danger btn-sm" id="forget-selected-btn" disabled>
+                            🗑️ Oublier
+                        </button>
+                    </div>
+                </div>
+
+                <div class="file-actions">
+                    <button class="btn btn-primary" id="upload-files-btn">📤 Importer les nouveaux</button>
+                    <button class="btn btn-outline" id="clear-files-btn">Effacer la sélection</button>
+                </div>
+            </div>
+
+            <div id="upload-progress">
+                <div class="progress-meta">
+                    <span id="progress-label">Envoi en cours…</span>
+                    <span id="progress-percent">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="upload-progress-fill"></div>
+                </div>
+                <div id="progress-detail" style="font-size:0.85rem;color:var(--text3);margin-top:4px;"></div>
+            </div>
+
+            <div id="import-result" style="display:none;margin-top:1rem;"></div>
+        </div>
+
+        <!-- SOURCE STATUS -->
+        <div class="card">
+            <div class="source-status" id="source-status">
+                <span class="dot offline" id="sync-dot"></span>
+                <span class="label" id="sync-label">Chargement…</span>
+                <div class="source-tags" id="source-tags"></div>
+            </div>
+        </div>
+
+        <!-- FILTRE + JOURNAL -->
+        <div class="card">
+            <div class="flex-between">
+                <div>
+                    <div class="card-title">📋 Journal d'export CAM</div>
+                    <div class="card-sub">Importez le fichier <strong>export_journal CAM ...</strong> (Excel) pour analyser les arrêts.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="btn btn-primary btn-sm" id="upload-journal-btn">📤 Charger un journal</button>
+                    <input type="file" id="journal-input" style="display:none" accept=".xlsx,.xls">
+                </div>
+            </div>
+
+            <div class="filter-bar" style="margin-top:12px;padding-top:12px;border-top:0.5px solid var(--border);">
+                <div class="filter-group">
+                    <span>Du</span>
+                    <input type="date" id="start-date">
+                </div>
+                <div class="filter-group">
+                    <span>Au</span>
+                    <input type="date" id="end-date">
+                </div>
+                <button class="btn btn-primary btn-sm" id="apply-filter">🔍 Filtrer</button>
+                <button class="btn btn-outline btn-sm" id="reset-filter">↺ Réinitialiser</button>
+                <span style="color:var(--text3);font-size:12px;margin-left:auto;" id="journal-meta">Aucun journal chargé</span>
+            </div>
+
+            <div id="warning-banner"></div>
+
+            <!-- STATS -->
+            <div class="stats-row" id="stats-row" style="display:none;margin-top:1rem;">
+                <div class="stat-card">
+                    <div class="stat-label">Arrêts</div>
+                    <div class="stat-val" id="s-stops">—</div>
+                    <div class="stat-sub">dans la période</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Clients uniques</div>
+                    <div class="stat-val" id="s-clients">—</div>
+                    <div class="stat-sub">identifiés</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Factures totales</div>
+                    <div class="stat-val" id="s-invoices">—</div>
+                    <div class="stat-sub">pour ces clients</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Vente totale</div>
+                    <div class="stat-val" id="s-total-sales">—</div>
+                    <div class="stat-sub">DT</div>
+                </div>
+            </div>
+
+            <!-- RÉSULTATS -->
+            <div id="results-section" style="display:none;">
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="stops">📍 Arrêts</button>
+                    <button class="tab-btn" data-tab="clients">👤 Clients</button>
+                    <button class="tab-btn" data-tab="invoices">🧾 Factures</button>
+                </div>
+
+                <div id="tab-stops" class="tab-panel active">
+                    <div class="table-wrap">
+                        <div class="scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width:40px">#</th>
+                                        <th style="width:140px">Date &amp; Heure</th>
+                                        <th style="min-width:160px;">Client / LWP</th>
+                                        <th style="width:110px;">Code CLF</th>
+                                        <th style="width:100px;">CAM</th>
+                                        <th style="width:120px;">Coordonnées</th>
+                                        <th style="width:100px;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stops-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-clients" class="tab-panel">
+                    <div class="table-wrap">
+                        <div class="scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width:40px">#</th>
+                                        <th style="min-width:180px;">Client</th>
+                                        <th style="width:120px;">Code CLF</th>
+                                        <th style="width:100px;">Nb arrêts</th>
+                                        <th class="num" style="width:130px;">Total ventes (DT)</th>
+                                        <th style="width:100px;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="clients-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-invoices" class="tab-panel">
+                    <div class="table-wrap">
+                        <div class="scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width:110px;">Date</th>
+                                        <th style="min-width:170px;">Facture</th>
+                                        <th style="width:120px;">Client</th>
+                                        <th style="min-width:140px;">Articles</th>
+                                        <th class="num" style="width:100px;">Lignes</th>
+                                        <th class="num" style="width:130px;">Total TTC</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="invoices-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="empty-msg" style="display:none;" class="state-msg">Aucune donnée à afficher.</div>
+            <div id="loading" style="display:none;" class="state-msg"><div class="spinner"></div>Chargement…</div>
+        </div>
+
+        <!-- DÉTAIL CLIENT -->
+        <div id="cam-detail-view" class="card" style="display:none;">
+            <button class="back-btn" id="detail-back">← Retour au journal</button>
+            <div class="detail-title-row">
+                <div>
+                    <div class="card-title" id="detail-title">Client</div>
+                    <div class="card-sub" id="detail-sub">Factures détaillées</div>
+                </div>
+                <div class="source-tags" id="detail-badges"></div>
+            </div>
+            <div class="stats-row" id="detail-stats">
+                <div class="stat-card"><div class="stat-label">Factures</div><div class="stat-val" id="d-factures">—</div><div class="stat-sub">sur la période</div></div>
+                <div class="stat-card"><div class="stat-label">Total TTC</div><div class="stat-val" id="d-total">—</div><div class="stat-sub">DT</div></div>
+                <div class="stat-card"><div class="stat-label">Articles</div><div class="stat-val" id="d-articles">—</div><div class="stat-sub">uniques</div></div>
+                <div class="stat-card"><div class="stat-label">Lignes</div><div class="stat-val" id="d-lignes">—</div><div class="stat-sub">total</div></div>
+            </div>
+            <div class="detail-grid">
+                <div class="table-wrap">
+                    <div class="section-head"><div><div class="section-title">Factures</div><div class="section-sub">Détail par facture</div></div></div>
+                    <table><thead><tr><th style="width:100px;">Date</th><th style="min-width:150px;">Facture</th><th class="num" style="width:100px;">Lignes</th><th class="num" style="width:130px;">Total TTC</th></tr></thead><tbody id="detail-invoices-body"></tbody></table>
+                </div>
+                <div class="table-wrap">
+                    <div class="section-head"><div><div class="section-title">Articles</div><div class="section-sub">Agrégé par article</div></div></div>
+                    <table><thead><tr><th>Article</th><th class="num" style="width:80px;">Qté</th><th class="num" style="width:130px;">Montant</th></tr></thead><tbody id="detail-articles-body"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODAL -->
+    <div id="delete-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-icon">⚠️</div>
+                <h2 class="modal-title">Oublier le fichier ?</h2>
+            </div>
+            <p class="modal-description">
+                Êtes‑vous sûr de vouloir oublier ce fichier ? Vous pourrez le réimporter à nouveau.
+            </p>
+            <div class="modal-actions">
+                <button class="modal-btn modal-btn-cancel" id="modal-cancel">Annuler</button>
+                <button class="modal-btn modal-btn-confirm" id="modal-confirm">Oublier</button>
+            </div>
+        </div>
+    </div>
+
+   <script>
+        // ====================================================================
+        //  CONFIGURATION & ÉTAT GLOBAL
+        // ====================================================================
+
+        const API_BASE = '';
+
+        let importedFileNames = [];
+        let selectedFiles = [];
+        let duplicateFiles = [];
+        let ignoredFiles = [];
+
+        let currentJournal = null;
+        let filterStart = null;
+        let filterEnd = null;
+
+        const $ = id => document.getElementById(id);
+        const dom = {
+            dropZone: $('drop-zone'),
+            fileInput: $('file-input'),
+            filePreview: $('file-preview'),
+            fileList: $('file-list'),
+            fileCount: $('file-count'),
+            uploadBtn: $('upload-files-btn'),
+            clearBtn: $('clear-files-btn'),
+            forgetBar: $('forget-bar'),
+            selectedCount: $('selected-count'),
+            selectAllBtn: $('select-all-btn'),
+            forgetSelectedBtn: $('forget-selected-btn'),
+            progressDiv: $('upload-progress'),
+            progressFill: $('upload-progress-fill'),
+            progressLabel: $('progress-label'),
+            progressPercent: $('progress-percent'),
+            progressDetail: $('progress-detail'),
+            importResult: $('import-result'),
+            syncDot: $('sync-dot'),
+            syncLabel: $('sync-label'),
+            sourceTags: $('source-tags'),
+            warningBanner: $('warning-banner'),
+            statsRow: $('stats-row'),
+            resultsSection: $('results-section'),
+            emptyMsg: $('empty-msg'),
+            loading: $('loading'),
+            startDate: $('start-date'),
+            endDate: $('end-date'),
+            applyFilter: $('apply-filter'),
+            resetFilter: $('reset-filter'),
+            journalMeta: $('journal-meta'),
+            journalInput: $('journal-input'),
+            uploadJournalBtn: $('upload-journal-btn'),
+            camBadge: $('cam-badge'),
+            dateBadge: $('date-badge'),
+            fileBadge: $('file-badge'),
+            stopsBody: $('stops-body'),
+            clientsBody: $('clients-body'),
+            invoicesBody: $('invoices-body'),
+            sStops: $('s-stops'),
+            sClients: $('s-clients'),
+            sInvoices: $('s-invoices'),
+            sTotalSales: $('s-total-sales'),
+            camDetailView: $('cam-detail-view'),
+            detailBack: $('detail-back'),
+            detailTitle: $('detail-title'),
+            detailSub: $('detail-sub'),
+            detailBadges: $('detail-badges'),
+            dFactures: $('d-factures'),
+            dTotal: $('d-total'),
+            dArticles: $('d-articles'),
+            dLignes: $('d-lignes'),
+            detailInvoicesBody: $('detail-invoices-body'),
+            detailArticlesBody: $('detail-articles-body'),
+            deleteModal: $('delete-modal'),
+            modalCancel: $('modal-cancel'),
+            modalConfirm: $('modal-confirm'),
+        };
+
+        let fileToDelete = null;
+        let currentDetailClient = null;
+
+        // ── UTILITAIRES ──
+        const fmt = (n) => (n === undefined || n === null || isNaN(n)) ? '0,000' : Number(n).toLocaleString('fr-TN', {
+            minimumFractionDigits: 3,
+            maximumFractionDigits: 3
+        });
+        const fmtI = (n) => (n === undefined || n === null || isNaN(n)) ? '0' : Number(n).toLocaleString('fr-TN');
+        const fmtDate = (iso) => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR') : '—';
+        const fmtDateTime = (iso) => iso ? new Date(iso).toLocaleString('fr-FR') : '—';
+        const escapeHtml = (s) => String(s || '').replace(/[&<>"'`]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;',
+            '"': '&quot;', "'": '&#39;', '`': '&#96;' })[m]);
+        const normalizeName = (f) => f.split('.')[0].toUpperCase();
+
+        // ── FONCTION DE PARSING DES DATES FRANÇAISES ──
+        function parseFrenchDate(dateStr) {
+            if (!dateStr) return null;
+            const trimmed = dateStr.trim();
+            const parts = trimmed.split(' ');
+            const datePart = parts[0]; // "JJ/MM/AAAA"
+            const timePart = parts[1] || '00:00:00'; // "HH:MM:SS"
+            const [day, month, year] = datePart.split('/').map(Number);
+            if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
+            const [hours, minutes, seconds] = timePart.split(':').map(Number);
+            const dateObj = new Date(Date.UTC(year, month - 1, day, hours || 0, minutes || 0, seconds || 0));
+            return {
+                iso: dateObj.toISOString(),
+                dateOnly: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+            };
+        }
+
+        // ── MODAL ──
+        function showModal(filename) { fileToDelete = filename;
+            dom.deleteModal.classList.add('active'); }
+        function closeModal() { dom.deleteModal.classList.remove('active');
+            fileToDelete = null; }
+        dom.modalCancel.addEventListener('click', closeModal);
+        dom.modalConfirm.addEventListener('click', async () => { if (fileToDelete) await forgetFile(fileToDelete); });
+        dom.deleteModal.addEventListener('click', (e) => { if (e.target === dom.deleteModal) closeModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+        // ── CHARGEMENT DES FICHIERS IMPORTÉS ──
+        async function loadImportedFiles() {
+            try {
+                const res = await fetch(API_BASE + '/api/imported-files');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.imported_files) {
+                        importedFileNames = data.imported_files;
+                        localStorage.setItem('importedFiles', JSON.stringify(importedFileNames));
+                        return;
+                    }
+                }
+            } catch (e) { console.warn('Sync serveur échouée'); }
+            const stored = localStorage.getItem('importedFiles');
+            importedFileNames = stored ? JSON.parse(stored) : [];
+        }
+
+        // ── SOURCE STATUS ──
+        async function loadSourceStatus() {
+            try {
+                const res = await fetch(API_BASE + '/api/status');
+                if (!res.ok) throw new Error('Status failed');
+                const status = await res.json();
+                updateSourcePanel(status);
+                return status;
+            } catch (e) {
+                dom.syncDot.className = 'dot offline';
+                dom.syncLabel.textContent = 'Impossible de contacter le serveur';
+                dom.sourceTags.innerHTML = '';
+                return null;
+            }
+        }
+
+        function updateSourcePanel(status) {
+            if (!status) {
+                dom.syncDot.className = 'dot offline';
+                dom.syncLabel.textContent = 'Serveur indisponible';
+                dom.sourceTags.innerHTML = '';
+                return;
+            }
+            const hasFactures = !!status.facture_found;
+            const hasClients = !!status.client_found;
+            const isReady = hasFactures && hasClients;
+            dom.syncDot.className = 'dot ' + (isReady ? 'online' : 'warn');
+            dom.syncLabel.textContent = isReady ? '✅ Données de base chargées' : '⏳ Import incomplet';
+
+            const tags = [];
+            tags.push({ text: hasClients ? 'CLIENT.txt ✓' : 'CLIENT.txt ✗', kind: hasClients ? 'ok' : 'err' });
+            tags.push({ text: hasFactures ? 'FACTURE.txt ✓' : 'FACTURE.txt ✗', kind: hasFactures ? 'ok' : 'err' });
+            if (status.facture_coverage_start && status.facture_coverage_end) {
+                tags.push({ text: 'Période factures: ' + fmtDate(status.facture_coverage_start) + ' → ' + fmtDate(status.facture_coverage_end),
+                    kind: 'ok' });
+            }
+            dom.sourceTags.innerHTML = tags.map(t =>
+                '<span class="source-tag ' + t.kind + '">' + escapeHtml(t.text) + '</span>'
+            ).join('');
+            dom.fileBadge.textContent = '📄 ' + (status.imported_files_count || 0) + ' fichiers';
+        }
+
+        // ── TRAITEMENT DES FICHIERS (drop / sélection) ──
+        function traverseDirectory(entry) {
+            return new Promise((resolve) => {
+                if (entry.isFile) {
+                    entry.file((file) => resolve([file]));
+                } else if (entry.isDirectory) {
+                    const reader = entry.createReader();
+                    const all = [];
+                    const read = () => {
+                        reader.readEntries((entries) => {
+                            if (entries.length === 0) {
+                                Promise.all(all.map(e => traverseDirectory(e))).then(r => resolve(r.flat()));
+                            } else {
+                                all.push(...entries);
+                                read();
+                            }
+                        });
+                    };
+                    read();
+                } else resolve([]);
+            });
+        }
+
+        function handleFiles(fileList) {
+            console.log('🔍 Analyse de', fileList.length, 'fichiers');
+            const useful = [];
+            const ignored = [];
+            const validRoles = ['current_facture', 'history_facture', 'article', 'etatmarge', 'client'];
+
+            for (const file of fileList) {
+                const relPath = file.webkitRelativePath || file.name;
+                const parts = relPath.replace(/\\/g, '/').split('/');
+                const filename = parts.pop();
+                const dirs = parts;
+
+                if (relPath.toLowerCase().includes('reglement') || filename.toLowerCase().includes('reglement')) {
+                    ignored.push({ file, relPath, filename });
+                    continue;
+                }
+
+                let role = null;
+                let isUseful = false;
+
+                const hasClients = dirs.some(d => /^clients?$/i.test(d));
+                const hasFactures = dirs.some(d => /^factures?$/i.test(d));
+
+                if (hasClients) {
+                    if (filename.toLowerCase().endsWith('.txt')) { isUseful = true;
+                        role = 'client'; }
+                } else if (hasFactures) {
+                    if (filename.toLowerCase().endsWith('.txt')) { isUseful = true;
+                        role = 'history_facture'; }
+                } else {
+                    const base = filename.split('.')[0].toUpperCase();
+                    if (base === 'CLIENT' && filename.toLowerCase().endsWith('.txt')) { isUseful = true;
+                        role = 'client'; } else if (base === 'FACTURE' && filename.toLowerCase().endsWith('.txt')) { isUseful =
+                            true;
+                        role = 'current_facture'; } else if (base.startsWith('FACTURE') && filename.toLowerCase().endsWith(
+                            '.txt')) { isUseful = true;
+                        role = 'history_facture'; } else if (base === 'ARTICLE' && filename.toLowerCase().endsWith(
+                        '.txt')) { isUseful = true;
+                        role = 'article'; } else if (base.includes('ETATMARGE') && (filename.toLowerCase().endsWith(
+                        '.xls') || filename.toLowerCase().endsWith('.xlsx'))) { isUseful = true;
+                        role = 'etatmarge'; }
+                }
+
+                if (isUseful && role && validRoles.includes(role)) {
+                    useful.push({ file, filename, role });
+                } else {
+                    ignored.push({ file, relPath, filename });
+                }
+            }
+
+            const newFiles = [];
+            const dupFiles = [];
+            for (const item of useful) {
+                const norm = normalizeName(item.filename);
+                const isSpecial = ['CLIENT', 'FACTURE', 'ARTICLE', 'ETATMARGE'].includes(norm);
+                if (!isSpecial && importedFileNames.includes(norm)) {
+                    dupFiles.push(item);
+                } else {
+                    newFiles.push(item);
+                }
+            }
+
+            selectedFiles = newFiles;
+            duplicateFiles = dupFiles;
+            ignoredFiles = ignored;
+
+            console.log(`✅ ${newFiles.length} nouveaux, ${dupFiles.length} déjà importés, ${ignored.length} ignorés`);
+
+            if (newFiles.length === 0 && dupFiles.length === 0) {
+                dom.filePreview.style.display = 'none';
+                showWarning(['Aucun fichier utile détecté.']);
+                return;
+            }
+
+            dom.filePreview.style.display = 'block';
+            const total = newFiles.length + dupFiles.length;
+            dom.fileCount.textContent = `${total} fichier(s) utile(s) (${ignored.length} ignoré(s))`;
+            refreshFileList();
+            dom.uploadBtn.disabled = false;
+            dom.progressDiv.style.display = 'none';
+            dom.importResult.style.display = 'none';
+            showWarning([]);
+            dom.forgetBar.classList.remove('active');
+            dom.forgetSelectedBtn.disabled = true;
+        }
+
+        function refreshFileList() {
+            dom.fileList.innerHTML = '';
+            const all = [...selectedFiles, ...duplicateFiles];
+            if (all.length === 0) { dom.filePreview.style.display = 'none'; return; }
+            dom.filePreview.style.display = 'block';
+
+            all.forEach(({ filename, role }) => {
+                const isDup = duplicateFiles.some(d => d.filename === filename);
+                const div = document.createElement('div');
+                div.className = 'file-item' + (isDup ? ' duplicate' : ' new');
+                div.dataset.filename = filename;
+                const chk = isDup ?
+                    `<input type="checkbox" class="file-checkbox" data-filename="${filename}">` :
+                    '';
+                const badge = isDup ?
+                    `<span class="badge duplicate">Déjà importé</span>` :
+                    `<span class="badge new">Nouveau</span>`;
+                const del = isDup ?
+                    `<button class="del-btn" title="Oublier" onclick="showModal('${filename}')">×</button>` :
+                    '';
+                div.innerHTML = `
+              ${del}
+              <div class="checkbox-wrap">
+                ${chk}
+                <span class="name">${escapeHtml(filename)}</span>
+              </div>
+              <div class="meta">
+                <span>${escapeHtml(role)}</span>
+                ${badge}
+              </div>
+            `;
+                dom.fileList.appendChild(div);
+            });
+
+            document.querySelectorAll('.file-checkbox').forEach(cb => {
+                cb.addEventListener('change', updateForgetBar);
+            });
+            updateForgetBar();
+        }
+
+        function updateForgetBar() {
+            const checked = document.querySelectorAll('.file-checkbox:checked').length;
+            const hasDup = duplicateFiles.length > 0;
+            if (checked > 0 && hasDup) {
+                dom.forgetBar.classList.add('active');
+                dom.selectedCount.textContent = checked;
+                dom.forgetSelectedBtn.disabled = false;
+            } else {
+                dom.forgetBar.classList.remove('active');
+                dom.forgetSelectedBtn.disabled = true;
+            }
+        }
+
+        dom.selectAllBtn.addEventListener('click', () => {
+            const cbs = document.querySelectorAll('.file-checkbox');
+            const allChecked = Array.from(cbs).every(cb => cb.checked);
+            cbs.forEach(cb => cb.checked = !allChecked);
+            updateForgetBar();
+        });
+
+        dom.forgetSelectedBtn.addEventListener('click', async function() {
+            const cbs = document.querySelectorAll('.file-checkbox:checked');
+            if (cbs.length === 0) return;
+            const filenames = Array.from(cbs).map(cb => cb.dataset.filename);
+            if (!confirm(`Oublier ces ${filenames.length} fichier(s) ?`)) return;
+            this.disabled = true;
+            this.textContent = '⏳...';
+            try {
+                const promises = filenames.map(f =>
+                    fetch(API_BASE + '/api/forget-file', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ filename: f })
+                    }).then(r => { if (!r.ok) throw new Error('Échec ' + f); return r.json(); })
+                );
+                await Promise.all(promises);
+                importedFileNames = importedFileNames.filter(f => !filenames.includes(f));
+                localStorage.setItem('importedFiles', JSON.stringify(importedFileNames));
+                await loadImportedFiles();
+                const forgotten = duplicateFiles.filter(d => filenames.includes(d.filename));
+                duplicateFiles = duplicateFiles.filter(d => !filenames.includes(d.filename));
+                selectedFiles = selectedFiles.concat(forgotten);
+                refreshFileList();
+                await loadSourceStatus();
+                showWarning([`✅ ${filenames.length} fichier(s) oublié(s).`]);
+            } catch (err) {
+                showWarning([`❌ Erreur: ${err.message}`]);
+            } finally {
+                this.disabled = false;
+                this.textContent = '🗑️ Oublier';
+                updateForgetBar();
+            }
+        });
+
+        // ── UPLOAD ──
+        async function uploadFiles() {
+            const allowedRoles = ['current_facture', 'history_facture', 'article', 'etatmarge', 'client'];
+            const validFiles = selectedFiles.filter(f => allowedRoles.includes(f.role));
+            console.log('📤 Fichiers valides à importer:', validFiles.map(f => ({ filename: f.filename, role: f.role })));
+
+            if (validFiles.length === 0) {
+                showWarning(['Aucun fichier valide à importer.']);
+                dom.uploadBtn.disabled = false;
+                return;
+            }
+
+            dom.uploadBtn.disabled = true;
+            dom.progressDiv.style.display = 'block';
+            dom.progressFill.style.width = '0%';
+            dom.progressPercent.textContent = '0%';
+            dom.progressLabel.textContent = 'Envoi...';
+            dom.progressDetail.textContent = 'Préparation...';
+
+            const total = validFiles.length;
+            let done = 0;
+            let errors = [];
+
+            for (const { file, filename, role } of validFiles) {
+                const pct = Math.round((done / total) * 100);
+                dom.progressFill.style.width = pct + '%';
+                dom.progressPercent.textContent = pct + '%';
+                dom.progressDetail.textContent = `Envoi de ${filename}...`;
+                try {
+                    const fd = new FormData();
+                    fd.append('file', file);
+                    fd.append('role', role);
+                    const res = await fetch(API_BASE + '/api/import-file', {
+                        method: 'POST',
+                        body: fd,
+                    });
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        throw new Error(err.detail || `Échec ${filename}`);
+                    }
+                    done++;
+                } catch (err) {
+                    errors.push({ filename, error: err.message });
+                    done++;
+                }
+            }
+
+            dom.progressLabel.textContent = 'Finalisation...';
+            dom.progressDetail.textContent = 'Validation...';
+            try {
+                const commitRes = await fetch(API_BASE + '/api/import-commit', { method: 'POST' });
+                if (!commitRes.ok) throw new Error('Échec commit');
+                const payload = await commitRes.json();
+                if (payload.imported_files) {
+                    importedFileNames = payload.imported_files;
+                    localStorage.setItem('importedFiles', JSON.stringify(importedFileNames));
+                }
+                dom.progressFill.style.width = '100%';
+                dom.progressFill.className = 'progress-fill complete';
+                dom.progressPercent.textContent = '100%';
+                dom.progressLabel.textContent = '✅ Import terminé !';
+                dom.progressDetail.textContent = `${total} fichier(s) traités.`;
+                dom.importResult.style.display = 'block';
+                const tags = buildImportTags(payload);
+                dom.importResult.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px;">${tags.map(t => `<span class="source-tag ${t.kind}">${escapeHtml(t.text)}</span>`).join('')}</div>`;
+                await loadSourceStatus();
+                showWarning([]);
+                dom.uploadBtn.textContent = 'Réimporter';
+                selectedFiles = [];
+                duplicateFiles = [];
+                refreshFileList();
+                dom.filePreview.style.display = 'none';
+            } catch (err) {
+                dom.progressFill.style.width = '100%';
+                dom.progressFill.className = 'progress-fill error';
+                dom.progressLabel.textContent = '❌ Erreur';
+                dom.progressDetail.textContent = err.message;
+                showWarning([err.message]);
+            } finally {
+                dom.uploadBtn.disabled = false;
+            }
+        }
+
+        function buildImportTags(payload) {
+            const items = [];
+            if (payload.client_found) items.push({ text: 'CLIENT.txt ✓', kind: 'ok' });
+            else items.push({ text: 'CLIENT.txt ✗', kind: 'err' });
+            if (payload.facture_found) items.push({ text: 'FACTURE.txt ✓', kind: 'ok' });
+            else items.push({ text: 'FACTURE.txt ✗', kind: 'err' });
+            if (payload.factures_found) items.push({ text: 'Factures hist. ✓', kind: 'ok' });
+            else items.push({ text: 'Factures hist. ✗', kind: 'err' });
+            return items;
+        }
+
+        // ── WARNING ──
+        function showWarning(messages) {
+            if (!messages || !messages.length) {
+                dom.warningBanner.style.display = 'none';
+                dom.warningBanner.innerHTML = '';
+                return;
+            }
+            dom.warningBanner.style.display = 'block';
+            dom.warningBanner.innerHTML = messages.map(m => '<div>' + escapeHtml(m) + '</div>').join('');
+        }
+
+        // ── ÉVÉNEMENTS DROP / INPUT ──
+        dom.dropZone.addEventListener('dragover', (e) => { e.preventDefault();
+            dom.dropZone.classList.add('dragover'); });
+        dom.dropZone.addEventListener('dragleave', () => dom.dropZone.classList.remove('dragover'));
+        dom.dropZone.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            dom.dropZone.classList.remove('dragover');
+            const items = e.dataTransfer.items;
+            const promises = [];
+            for (const item of items) {
+                if (item.kind === 'file') {
+                    const entry = item.webkitGetAsEntry();
+                    if (entry) promises.push(traverseDirectory(entry));
+                }
+            }
+            const results = await Promise.all(promises);
+            const files = results.flat();
+            await loadImportedFiles();
+            handleFiles(files);
+        });
+        dom.dropZone.addEventListener('click', () => dom.fileInput.click());
+        dom.fileInput.addEventListener('change', async (e) => {
+            await loadImportedFiles();
+            handleFiles(Array.from(e.target.files));
+            dom.fileInput.value = '';
+        });
+        dom.uploadBtn.addEventListener('click', uploadFiles);
+        dom.clearBtn.addEventListener('click', () => {
+            selectedFiles = [];
+            duplicateFiles = [];
+            ignoredFiles = [];
+            dom.filePreview.style.display = 'none';
+            dom.importResult.style.display = 'none';
+            dom.progressDiv.style.display = 'none';
+            dom.uploadBtn.textContent = 'Importer';
+            dom.uploadBtn.disabled = false;
+            dom.forgetBar.classList.remove('active');
+            showWarning([]);
+        });
+
+        // ── JOURNAL AVEC DATES CORRIGÉES ──
+        dom.uploadJournalBtn.addEventListener('click', () => dom.journalInput.click());
+        dom.journalInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            dom.journalInput.value = '';
+            dom.loading.style.display = 'block';
+            dom.resultsSection.style.display = 'none';
+            dom.statsRow.style.display = 'none';
+            showWarning([]);
+
+            try {
+                const data = await file.arrayBuffer();
+                const workbook = XLSX.read(data, { type: 'array', cellDates: false, raw: true });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json(firstSheet, { defval: '', raw: true });
+
+                if (!json || json.length === 0) {
+                    throw new Error('Le fichier Excel est vide.');
+                }
+
+                const camMatch = file.name.match(/CAM(\d+)/i);
+                const cam = camMatch ? 'CAM' + camMatch[1] : 'CAM?';
+
+                // Extraire les dates de la première et dernière ligne DT
+                let firstDate = null, lastDate = null;
+                for (let i = 0; i < json.length; i++) {
+                    const dt = json[i]['DT'];
+                    if (dt) {
+                        const parsed = parseFrenchDate(dt);
+                        if (parsed) {
+                            if (!firstDate) firstDate = parsed.dateOnly;
+                            lastDate = parsed.dateOnly;
+                        }
+                    }
+                }
+
+                const stops = json.filter(row => String(row['EV'] || '').trim() === 'Arrêt');
+                const enrichedStops = [];
+                const clientMap = {};
+
+                for (const stop of stops) {
+    const lwp = String(stop['LWP'] || '').trim();
+    const lat = parseFloat(stop['LAT']) || null;
+    const lon = parseFloat(stop['LON']) || null;
+    const dtRaw = String(stop['DT'] || '').trim();
+
+    let dtIso = null, dateOnly = null;
+    if (dtRaw) {
+        const parsed = parseFrenchDate(dtRaw);
+        if (parsed) {
+            dtIso = parsed.iso;
+            dateOnly = parsed.dateOnly;
+        }
+    }
+
+    let client = null, clf = null, clientName = lwp;
+
+    // 1ère recherche : par coordonnées ou nom exact
+    try {
+        const params = new URLSearchParams();
+        if (lat && lon) { params.set('lat', lat); params.set('lon', lon); }
+        if (lwp) params.set('name', lwp);
+        const res = await fetch(API_BASE + '/api/find-client?' + params.toString());
+        if (res.ok) {
+            const data = await res.json();
+            if (data.client) {
+                client = data.client;
+                clf = data.client.clf;
+                clientName = data.client.name || lwp;
+            }
+        }
+    } catch (e) { console.warn('Client lookup failed:', e); }
+
+    // 2ème recherche : nom normalisé (si échec)
+    if (!client && lwp) {
+        try {
+            const simpleName = lwp.replace(/\s+/g, ' ').trim();
+            const res = await fetch(API_BASE + '/api/find-client?name=' + encodeURIComponent(simpleName));
+            if (res.ok) {
+                const data = await res.json();
+                if (data.client) {
+                    client = data.client;
+                    clf = data.client.clf;
+                    clientName = data.client.name || lwp;
+                }
+            }
+        } catch (e) {}
+    }
+
+    // LOGS DE DIAGNOSTIC
+    if (client) {
+        console.log(`✅ Client trouvé: ${clientName} (${clf}) pour l'arrêt ${lwp}`);
+    } else {
+        console.warn(`❌ Client non trouvé pour: ${lwp} (lat=${lat}, lon=${lon})`);
+    }
+
+    enrichedStops.push({
+        ...stop,
+        _dtIso: dtIso,
+        _dateOnly: dateOnly,
+        _lat: lat,
+        _lon: lon,
+        _lwp: lwp,
+        _client: client,
+        _clf: clf,
+        _clientName: clientName,
+    });
+
+    if (clf) {
+        if (!clientMap[clf]) clientMap[clf] = { clf, name: clientName, stops: 0, lat, lon };
+        clientMap[clf].stops += 1;
+    }
+}
+
+                currentJournal = {
+                    filename: file.name,
+                    cam: cam,
+                    date: firstDate,
+                    stops: enrichedStops,
+                    clientMap: clientMap,
+                };
+
+                dom.camBadge.textContent = 'CAM: ' + cam;
+                dom.dateBadge.textContent = '📅 ' + (firstDate ? fmtDate(firstDate) : '—');
+                dom.journalMeta.textContent = `📄 ${file.name} · ${enrichedStops.length} arrêts`;
+
+                // Remplir les filtres avec la première et dernière date du journal
+                if (firstDate) {
+                    dom.startDate.value = firstDate;
+                    filterStart = firstDate;
+                }
+                if (lastDate) {
+                    dom.endDate.value = lastDate;
+                    filterEnd = lastDate;
+                }
+
+                await renderJournal();
+
+            } catch (err) {
+                console.error(err);
+                showWarning([`❌ Erreur lors du chargement du journal: ${err.message}`]);
+            } finally {
+                dom.loading.style.display = 'none';
+            }
+        });
+
+        // ── RENDU DU JOURNAL ──
+        async function renderJournal() {
+            if (!currentJournal || !currentJournal.stops.length) {
+                dom.resultsSection.style.display = 'none';
+                dom.statsRow.style.display = 'none';
+                dom.emptyMsg.style.display = 'block';
+                dom.emptyMsg.textContent = 'Aucun arrêt trouvé dans ce journal.';
+                return;
+            }
+
+            const start = dom.startDate.value || filterStart || currentJournal.date;
+            const end = dom.endDate.value || filterEnd || currentJournal.date;
+
+            let filtered = currentJournal.stops;
+            if (start) {
+                filtered = filtered.filter(s => {
+                    if (!s._dateOnly) return false;
+                    return s._dateOnly >= start;
+                });
+            }
+            if (end) {
+                filtered = filtered.filter(s => {
+                    if (!s._dateOnly) return false;
+                    return s._dateOnly <= end;
+                });
+            }
+
+            const clientAgg = {};
+            for (const stop of filtered) {
+                const clf = stop._clf || 'inconnu';
+                if (!clientAgg[clf]) {
+                    clientAgg[clf] = {
+                        clf: clf,
+                        name: stop._clientName || stop._lwp || 'Inconnu',
+                        stops: 0,
+                        lat: stop._lat,
+                        lon: stop._lon,
+                        stopsData: [],
+                    };
+                }
+                clientAgg[clf].stops += 1;
+                clientAgg[clf].stopsData.push(stop);
+            }
+
+            const clientsList = Object.values(clientAgg).sort((a, b) => b.stops - a.stops);
+
+            const allInvoices = [];
+            for (const client of clientsList) {
+                if (client.clf && client.clf !== 'inconnu') {
+                    try {
+                        const params = new URLSearchParams();
+                        params.set('clf', client.clf);
+                        if (start) params.set('start_date', start);
+                        if (end) params.set('end_date', end);
+                        const res = await fetch(API_BASE + '/api/client-invoices?' + params.toString());
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data.invoices) {
+                                client.invoices = data.invoices;
+                                client.totalSales = data.total || 0;
+                                allInvoices.push(...data.invoices.map(inv => ({ ...inv, _clf: client.clf, _clientName: client
+                                        .name })));
+                            }
+                        }
+                    } catch (e) { console.warn('Invoice fetch failed:', e); }
+                }
+            }
+
+            const totalStops = filtered.length;
+            const uniqueClients = clientsList.length;
+            const totalInvoices = allInvoices.length;
+            const totalSales = allInvoices.reduce((sum, inv) => sum + (inv.total_ttc || 0), 0);
+
+            dom.sStops.textContent = fmtI(totalStops);
+            dom.sClients.textContent = fmtI(uniqueClients);
+            dom.sInvoices.textContent = fmtI(totalInvoices);
+            dom.sTotalSales.textContent = fmt(totalSales);
+
+            dom.statsRow.style.display = 'grid';
+            dom.resultsSection.style.display = 'block';
+            dom.emptyMsg.style.display = 'none';
+
+            renderStops(filtered);
+            renderClients(clientsList);
+            renderInvoices(allInvoices);
+
+            dom.fileBadge.textContent = `📄 ${totalStops} arrêts · ${uniqueClients} clients`;
+        }
+
+        function renderStops(stops) {
+            const tbody = dom.stopsBody;
+            tbody.innerHTML = '';
+            stops.forEach((s, i) => {
+                const clf = s._clf || '—';
+                const name = s._clientName || s._lwp || '—';
+                const lat = s._lat !== null && s._lat !== undefined ? s._lat.toFixed(5) : '—';
+                const lon = s._lon !== null && s._lon !== undefined ? s._lon.toFixed(5) : '—';
+                const cam = currentJournal ? currentJournal.cam : '—';
+                const dt = s._dtIso ? fmtDateTime(s._dtIso) : '—';
+                const hasClient = s._client !== null;
+                const row = document.createElement('tr');
+                row.className = hasClient ? 'clickable-row' : '';
+                row.innerHTML = `
+              <td>${i+1}</td>
+              <td>${escapeHtml(dt)}</td>
+              <td><strong>${escapeHtml(name)}</strong>${!hasClient ? ' <span class="pill pill-warn" style="font-size:10px;">non trouvé</span>' : ''}</td>
+              <td><code>${escapeHtml(clf)}</code></td>
+              <td><span class="cam-badge">${escapeHtml(cam)}</span></td>
+              <td style="font-size:11px;color:var(--text3);">${escapeHtml(lat)} / ${escapeHtml(lon)}</td>
+              <td>${hasClient ? `<button class="btn btn-primary btn-sm" onclick="showClientDetail('${clf}')">👤 Voir</button>` : '—'}</td>
+            `;
+                if (hasClient) {
+                    row.addEventListener('click', () => showClientDetail(clf));
+                }
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderClients(clients) {
+            const tbody = dom.clientsBody;
+            tbody.innerHTML = '';
+            clients.forEach((c, i) => {
+                const total = c.totalSales || 0;
+                const row = document.createElement('tr');
+                row.className = 'clickable-row';
+                row.innerHTML = `
+              <td>${i+1}</td>
+              <td><strong>${escapeHtml(c.name)}</strong></td>
+              <td><code>${escapeHtml(c.clf)}</code></td>
+              <td class="num">${fmtI(c.stops)}</td>
+              <td class="num" style="font-weight:600;">${fmt(total)}</td>
+              <td><button class="btn btn-primary btn-sm" onclick="showClientDetail('${c.clf}')">👤 Voir factures</button></td>
+            `;
+                row.addEventListener('click', () => showClientDetail(c.clf));
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderInvoices(invoices) {
+            const tbody = dom.invoicesBody;
+            tbody.innerHTML = '';
+            if (!invoices || invoices.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="color:var(--text3);text-align:center;">Aucune facture trouvée.</td></tr>';
+                return;
+            }
+            invoices.forEach(inv => {
+                const date = inv.facture_date ? fmtDate(inv.facture_date) : '—';
+                const client = inv._clientName || inv.client_code || '—';
+                const preview = (inv.top_articles_preview || []).slice(0, 3).join(', ');
+                const row = document.createElement('tr');
+                row.innerHTML = `
+              <td>${escapeHtml(date)}</td>
+              <td><strong>${escapeHtml(inv.facture_number)}</strong><div style="font-size:11px;color:var(--text3);">${escapeHtml(inv.reference || '')}</div></td>
+              <td>${escapeHtml(client)}</td>
+              <td>${escapeHtml(preview || '—')}</td>
+              <td class="num">${fmtI(inv.line_count || 0)}</td>
+              <td class="num" style="font-weight:600;">${fmt(inv.total_ttc || 0)}</td>
+            `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // ── DÉTAIL CLIENT ──
+        window.showClientDetail = async function(clf) {
+            if (!clf || clf === 'inconnu') { showWarning(['Client non identifié.']); return; }
+            dom.loading.style.display = 'block';
+            dom.camDetailView.style.display = 'none';
+            try {
+                const params = new URLSearchParams();
+                params.set('clf', clf);
+                if (dom.startDate.value) params.set('start_date', dom.startDate.value);
+                if (dom.endDate.value) params.set('end_date', dom.endDate.value);
+                const res = await fetch(API_BASE + '/api/client-invoices?' + params.toString());
+                if (!res.ok) throw new Error('Échec chargement');
+                const data = await res.json();
+                if (!data.invoices || !data.invoices.length) {
+                    showWarning(['Aucune facture trouvée pour ce client sur la période.']);
+                    dom.loading.style.display = 'none';
+                    return;
+                }
+                renderClientDetail(data);
+            } catch (err) {
+                showWarning([`❌ Erreur: ${err.message}`]);
+            } finally {
+                dom.loading.style.display = 'none';
+            }
+        };
+
+        function renderClientDetail(data) {
+            dom.camDetailView.style.display = 'block';
+            dom.resultsSection.style.display = 'none';
+
+            const client = data.client || { clf: data.clf, name: 'Client' };
+            dom.detailTitle.textContent = client.name || client.clf;
+            dom.detailSub.textContent = `CLF: ${client.clf} · ${data.invoices.length} facture(s)`;
+
+            dom.dFactures.textContent = fmtI(data.invoices.length);
+            dom.dTotal.textContent = fmt(data.total || 0);
+            const articles = data.articles_agg || [];
+            dom.dArticles.textContent = fmtI(articles.length);
+            const totalLignes = data.invoices.reduce((s, i) => s + (i.line_count || 0), 0);
+            dom.dLignes.textContent = fmtI(totalLignes);
+
+            const badges = [
+                { text: data.invoices.length + ' factures', kind: 'ok' },
+                { text: 'Total: ' + fmt(data.total) + ' DT', kind: 'ok' },
+            ];
+            dom.detailBadges.innerHTML = badges.map(t =>
+                '<span class="source-tag ' + t.kind + '">' + escapeHtml(t.text) + '</span>'
+            ).join('');
+
+            const invBody = dom.detailInvoicesBody;
+            invBody.innerHTML = '';
+            data.invoices.forEach(inv => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+              <td>${fmtDate(inv.facture_date)}</td>
+              <td><strong>${escapeHtml(inv.facture_number)}</strong><div style="font-size:11px;color:var(--text3);">${escapeHtml(inv.reference || '')}</div></td>
+              <td class="num">${fmtI(inv.line_count || 0)}</td>
+              <td class="num" style="font-weight:600;">${fmt(inv.total_ttc || 0)}</td>
+            `;
+                invBody.appendChild(row);
+            });
+
+            const artBody = dom.detailArticlesBody;
+            artBody.innerHTML = '';
+            if (articles.length) {
+                articles.slice(0, 20).forEach(a => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                <td><span class="article-name">${escapeHtml(a.article_name || a.article_code)}</span><div style="font-size:11px;color:var(--text3);">${escapeHtml(a.article_code)}</div></td>
+                <td class="num">${fmt(a.quantity)}</td>
+                <td class="num" style="font-weight:600;">${fmt(a.amount)}</td>
+              `;
+                    artBody.appendChild(row);
+                });
+                if (articles.length > 20) {
+                    artBody.innerHTML +=
+                        `<tr><td colspan="3" style="color:var(--text3);text-align:center;">+ ${articles.length - 20} autres articles</td></tr>`;
+                }
+            } else {
+                artBody.innerHTML =
+                    '<tr><td colspan="3" style="color:var(--text3);text-align:center;">Aucun article détaillé.</td></tr>';
+            }
+
+            dom.detailBack.style.display = 'inline-flex';
+            currentDetailClient = data.clf;
+            dom.camDetailView.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        dom.detailBack.addEventListener('click', () => {
+            dom.camDetailView.style.display = 'none';
+            dom.resultsSection.style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // ── FILTRES ──
+        dom.applyFilter.addEventListener('click', () => {
+            const start = dom.startDate.value;
+            const end = dom.endDate.value;
+            if (!start || !end) { showWarning(['Veuillez renseigner les deux dates.']); return; }
+            filterStart = start;
+            filterEnd = end;
+            renderJournal();
+        });
+
+        dom.resetFilter.addEventListener('click', () => {
+            if (currentJournal && currentJournal.date) {
+                dom.startDate.value = currentJournal.date;
+                dom.endDate.value = currentJournal.date;
+                filterStart = currentJournal.date;
+                filterEnd = currentJournal.date;
+            } else {
+                dom.startDate.value = '';
+                dom.endDate.value = '';
+                filterStart = null;
+                filterEnd = null;
+            }
+            renderJournal();
+        });
+
+        // ── TABS ──
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                const target = document.getElementById('tab-' + this.dataset.tab);
+                if (target) target.classList.add('active');
+            });
+        });
+
+        // ── INIT ──
+        async function init() {
+            await loadImportedFiles();
+            await loadSourceStatus();
+            dom.emptyMsg.style.display = 'block';
+            dom.emptyMsg.textContent = '📂 Importez CLIENT.txt, FACTURE.txt et les factures historiques, puis chargez un journal d\'export CAM.';
+        }
+        init();
+
+        // ── FORGET FILE (API) ──
+        async function forgetFile(filename) {
+            try {
+                closeModal();
+                showWarning(['⏳ Oubli en cours...']);
+                const res = await fetch(API_BASE + '/api/forget-file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename })
+                });
+                if (!res.ok) throw new Error('Échec');
+                await loadImportedFiles();
+                await loadSourceStatus();
+                selectedFiles = selectedFiles.filter(f => f.filename !== filename);
+                duplicateFiles = duplicateFiles.filter(f => f.filename !== filename);
+                refreshFileList();
+                showWarning([`✅ Fichier "${filename}" oublié.`]);
+            } catch (err) {
+                showWarning([`❌ Erreur: ${err.message}`]);
+            }
+        }
+
+        window.showModal = showModal;
+
+        console.log('🚀 CAM Journal Analyzer prêt.');
+    </script>
+</body>
+</html>
